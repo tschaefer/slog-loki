@@ -1,16 +1,20 @@
 package main
 
 import (
-	"github.com/grafana/loki-client-go/loki"
+	"fmt"
+
 	slogloki "github.com/samber/slog-loki/v3"
+	loki "github.com/tschaefer/loki-push-client/pkg/client"
 
 	"log/slog"
 )
 
 func main() {
-	config, _ := loki.NewDefaultConfig("http://localhost:3100/loki/api/v1/push")
-	config.TenantID = "xyz"
-	client, _ := loki.New(config)
+	client := loki.NewLokiPushClient("http://localhost:3100/loki/api/v1/push", nil)
+	client.TenantID = "xyz"
+	if err := client.Start(); err != nil {
+		panic(fmt.Sprintf("Failed to start Loki push client: %v", err))
+	}
 
 	// With slogloki.RemoveAttrsConverter and HandleRecordsWithMetadata enabled, attributes are not sent as labels, thus
 	// allowing to log high-cardinality metadata without impacting performance.
@@ -30,5 +34,5 @@ func main() {
 	// https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/
 	logger.Error("A message with structured metadata", slog.String("span_id", "1234567"))
 
-	client.Stop()
+	client.Close()
 }

@@ -101,7 +101,7 @@ type Option struct {
 	Level slog.Leveler
 
 	// loki
-	Client *loki.Client
+	Client *loki.LokiPushClient
 
 	// optional: customize webhook event builder
 	Converter Converter
@@ -137,16 +137,18 @@ Default behaviour (all attributes are treated as labels):
 
 ```go
 import (
-	"github.com/grafana/loki-client-go/loki"
 	slogloki "github.com/samber/slog-loki/v3"
+	loki "github.com/tschaefer/loki-push-client/pkg/client"
 	"log/slog"
 )
 
 func main() {
 	// setup loki client
-	config, _ := loki.NewDefaultConfig("http://localhost:3100/loki/api/v1/push")
-	config.TenantID = "xyz"
-	client, _ := loki.New(config)
+	client := loki.NewLokiPushClient("http://localhost:3100/loki/api/v1/push", nil)
+	client.TenantID = "xyz"
+	if err := client.Start(); err != nil {
+		panic(fmt.Sprintf("Failed to start Loki push client: %v", err))
+	}
 
 	logger := slog.New(slogloki.Option{Level: slog.LevelDebug, Client: client}.NewLokiHandler())
 	logger = logger.
@@ -160,7 +162,7 @@ func main() {
 	logger.Info("user registration")
 
 	// stop loki client and purge buffers
-	client.Stop()
+	client.Close()
 }
 ```
 
@@ -168,16 +170,19 @@ To send record attributes as structured metadata (instead of labels), use the `H
 
 ```go
 import (
-	"github.com/grafana/loki-client-go/loki"
 	slogloki "github.com/samber/slog-loki/v3"
+	loki "github.com/tschaefer/loki-push-client/pkg/client"
 	"log/slog"
 )
 
 func main() {
 	// setup loki client
-	config, _ := loki.NewDefaultConfig("http://localhost:3100/loki/api/v1/push")
-	config.TenantID = "xyz"
-	client, _ := loki.New(config)
+	client := loki.NewLokiPushClient("http://localhost:3100/loki/api/v1/push", nil)
+	client.TenantID = "xyz"
+	if err := client.Start(); err != nil {
+		panic(fmt.Sprintf("Failed to start Loki push client: %v", err))
+	}
+
 
 	// With slogloki.RemoveAttrsConverter and HandleRecordsWithMetadata enabled, attributes are not sent as labels, thus
 	// allowing to log high-cardinality metadata without impacting performance.
@@ -197,7 +202,7 @@ func main() {
 	// https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/
 	logger.Error("A message with structured metadata", slog.String("span_id", "1234567"))
 
-	client.Stop()
+	client.Close()
 }
 ```
 

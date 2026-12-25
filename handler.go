@@ -6,9 +6,9 @@ import (
 
 	"log/slog"
 
-	"github.com/grafana/loki-client-go/loki"
 	"github.com/grafana/loki/pkg/push"
 	slogcommon "github.com/samber/slog-common"
+	loki "github.com/tschaefer/loki-push-client/pkg/client"
 )
 
 type Option struct {
@@ -16,7 +16,7 @@ type Option struct {
 	Level slog.Leveler
 
 	// loki
-	Client *loki.Client
+	Client *loki.LokiPushClient
 
 	// optional: customize webhook event builder
 	Converter Converter
@@ -45,7 +45,7 @@ func (o Option) NewLokiHandler() slog.Handler {
 	}
 
 	if o.Client == nil {
-		panic(fmt.Errorf("missing *loki.Client"))
+		panic(fmt.Errorf("missing *loki.LokiPushClient"))
 	}
 
 	if o.Converter == nil {
@@ -89,10 +89,10 @@ func (h *LokiHandler) Handle(ctx context.Context, record slog.Record) error {
 			})
 			return true
 		})
-		return h.option.Client.HandleWithMetadata(attrs, record.Time, record.Message, m)
+		return h.option.Client.AddEntry(record.Time, record.Message, m, attrs)
 	}
 
-	return h.option.Client.Handle(attrs, record.Time, record.Message)
+	return h.option.Client.AddEntry(record.Time, record.Message, nil, attrs)
 }
 
 func (h *LokiHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
